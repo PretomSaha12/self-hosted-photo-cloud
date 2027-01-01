@@ -22,7 +22,7 @@ box true </dev/null || die "the backup machine does not answer."
 [ -n "$storage" ] || box mountpoint -q /srv/data </dev/null || die "no drive is mounted at /srv/data on the backup machine. Mount one there, or add --system-disk."
 photo "timeout 6 bash -c '</dev/tcp/$address/22'" </dev/null 2>/dev/null || die "the photo server cannot reach port 22 of the backup machine. Is the network rule saved?"
 from=${FROM:-$(photo tailscale ip -4 </dev/null)}
-host_key=$(ssh-keygen -F "$address" -f "$known" | awk '!/^#/ && $2 == "ssh-ed25519" {print $2, $3; exit}')
+host_key=$(ssh-keygen -F "$address" -f "$known" | awk '!/^#/ && $2 == "ssh-ed25519" && !n++ {print $2, $3}')
 [ -n "$host_key" ] || die "this Mac does not know the backup machine's host key. Sign in to it once first."
 
 echo "2. The files for the photo server"

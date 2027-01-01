@@ -2,7 +2,7 @@
 
 A private replacement for Google Photos: [Immich](https://immich.app) in Docker on an Ubuntu virtual machine, behind a firewall that is closed by default.
 
-**Status (January 2027): in progress.** The server runs, SSH takes keys only, and Immich is reachable over HTTPS from my own devices only. The nightly backups are written, and not switched on yet.
+**Status (January 2027): running.** SSH takes keys only, Immich is reachable over HTTPS from my own devices only, and an encrypted backup goes to a second machine every night. The first restore test passed: every file identical, and the database loaded into an empty one, in 34 seconds.
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,7 @@ flowchart LR
     immich --> cache[("Valkey")]
     immich --> ml["machine learning:<br/>faces and search"]
   end
-  immich -. "next: nightly, encrypted (restic over SFTP)" .-> box["Backup machine"]
+  immich -- "nightly, encrypted (restic over SFTP)" --> box["Second Linux machine:<br/>account that can only store files"]
 ```
 
 ## What it shows
@@ -22,10 +22,10 @@ flowchart LR
 | Containers | Immich, PostgreSQL, Valkey and machine learning with Docker Compose; the password file is readable by its owner only | done |
 | Linux administration | automatic security updates, [log rotation](host/docker-daemon.json), sleep disabled | done |
 | Network security | UFW denies incoming traffic by default; see the [firewall notes](docs/firewall.md) for its gap | done |
-| Verification | one read-only script with 17 checks, [verify.sh](scripts/verify.sh) | 16 pass, 1 waits for the backups |
+| Verification | one read-only script with 17 checks, [verify.sh](scripts/verify.sh) | all 17 pass |
 | Private access | HTTPS inside the private network, one access rule for one port, [script](scripts/enable-tailscale.sh) | done: every other port is blocked |
 | SSH with keys only | no passwords, no root login, [settings](host/sshd-10-hardening.conf) | done: a password and root are refused |
-| Backups | encrypted; 7 daily, 4 weekly and 12 monthly copies; 5% is read back each night, [script](backup/immich-backup.sh); [restore test](scripts/test-restore.sh) for files and database | tested on a throwaway machine, not switched on |
+| Backups | encrypted; 7 daily, 4 weekly and 12 monthly copies; 5% is read back each night, [script](backup/immich-backup.sh); [restore test](scripts/test-restore.sh) for files and database | done: first backup and restore test passed |
 
 ## The problem worth reading about
 
@@ -70,10 +70,10 @@ It prints PASS, FAIL or SKIP for each check, changes nothing, and exits with 1 i
 
 I set the goal and the limits. AI coding agents ran the installation from written runbooks. One agent built, a second one checked each phase against its log, and a phase counted as done only when the log proved it.
 
-The agents were not allowed to run a disk command, reboot, sign in anywhere, or touch a setting that could lock me out. Those steps were left for me. I added the SSH key myself, and passwords were switched off only after a login with the key had worked. I also signed the server in to the private network and added its access rule. The old port was closed only after the new address had answered. The backup key is still open.
+The agents were not allowed to run a disk command, reboot, sign in anywhere, or touch a setting that could lock me out. Those steps were left for me. I added the SSH key myself, and passwords were switched off only after a login with the key had worked. I also signed the server in to the private network and added its access rule. The old port was closed only after the new address had answered. I ran the backup setup and keep its password.
 
 ## Not finished
 
-- The nightly backup to a second machine.
-- A restore onto an empty machine, timed and written down. A backup is only proven by a restore.
+- A full restore onto an empty machine. So far a restore into an empty folder and an empty database is tested.
+- A copy outside the house.
 - An alert when a nightly backup fails.

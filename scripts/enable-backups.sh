@@ -55,6 +55,7 @@ CONF
     fi
     systemctl enable --now immich-backup.timer
     restic snapshots --tag nightly --compact
-    systemctl list-timers immich-backup.timer --no-pager | head -2 ;;
+    # sed reads to the end. head would stop early, and pipefail would take that for a failure.
+    systemctl list-timers immich-backup.timer --no-pager | sed -n 1,2p ;;
   *) die "say one of: key, connect, password, start." ;;
 esac
