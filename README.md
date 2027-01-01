@@ -2,7 +2,7 @@
 
 A private replacement for Google Photos: [Immich](https://immich.app) in Docker on an Ubuntu virtual machine, behind a firewall that is closed by default.
 
-**Status (January 2027): running.** SSH takes keys only, Immich is reachable over HTTPS from my own devices only, and an encrypted backup to a second machine is scheduled for every night. The restore test covers the whole library of about 9 GB: all 4,693 files came back identical, and the database loaded into an empty one.
+**Status (January 2027): running.** SSH takes keys only, Immich is reachable over HTTPS from my own devices only, and an encrypted backup to a second machine is scheduled for every night. The restore test covers the whole library of about 9 GB: all 4,693 files came back identical, and the database loaded into an empty one. The library has 1,375 items. The 4,693 files also include Live Photo clips, burst frames, previews and the database copy.
 
 ```mermaid
 flowchart LR
