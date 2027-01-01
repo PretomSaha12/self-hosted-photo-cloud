@@ -2,11 +2,11 @@
 
 A private replacement for Google Photos: [Immich](https://immich.app) in Docker on an Ubuntu virtual machine, behind a firewall that is closed by default.
 
-**Status (January 2027): in progress.** The server and its base protection are built and checked, and SSH takes keys only. Private remote access and nightly backups are written, and not switched on yet.
+**Status (January 2027): in progress.** The server runs, SSH takes keys only, and Immich is reachable over HTTPS from my own devices only. The nightly backups are written, and not switched on yet.
 
 ```mermaid
 flowchart LR
-  phone["Phone and laptop"] -. "next: Tailscale, HTTPS" .-> immich
+  phone["Phone and laptop"] -- "Tailscale, HTTPS" --> immich
   subgraph server["Ubuntu virtual machine, firewall closed by default"]
     immich["Immich"] --> db[("PostgreSQL")]
     immich --> cache[("Valkey")]
@@ -22,8 +22,8 @@ flowchart LR
 | Containers | Immich, PostgreSQL, Valkey and machine learning with Docker Compose; the password file is readable by its owner only | done |
 | Linux administration | automatic security updates, [log rotation](host/docker-daemon.json), sleep disabled | done |
 | Network security | UFW denies incoming traffic by default; see the [firewall notes](docs/firewall.md) for its gap | done |
-| Verification | one read-only script with 17 checks, [verify.sh](scripts/verify.sh) | 15 pass, 2 wait for the steps below |
-| Private access | HTTPS inside the private network only, [script](scripts/enable-tailscale.sh) | written, not switched on |
+| Verification | one read-only script with 17 checks, [verify.sh](scripts/verify.sh) | 16 pass, 1 waits for the backups |
+| Private access | HTTPS inside the private network, one access rule for one port, [script](scripts/enable-tailscale.sh) | done: every other port is blocked |
 | SSH with keys only | no passwords, no root login, [settings](host/sshd-10-hardening.conf) | done: a password and root are refused |
 | Backups | encrypted; 7 daily, 4 weekly and 12 monthly copies; 5% is read back each night, [script](backup/immich-backup.sh) | installed, timer off |
 
@@ -31,7 +31,7 @@ flowchart LR
 
 **Docker walks past the firewall.** UFW said that only the local network could reach port 2283. The server said otherwise: Docker writes its own rules for a published port, and they are evaluated before UFW's. The firewall looked right and did nothing.
 
-The repair is to stop publishing the port at all: Immich listens on 127.0.0.1, and Tailscale Serve is the only way in. The change is scripted and tested in CI, and goes live with the private access step. The evidence and the repair are in [docs/firewall.md](docs/firewall.md).
+The repair is to stop publishing the port at all: Immich listens on 127.0.0.1, and Tailscale Serve is the only way in. It is live, and the edit is tested in CI. The evidence and the repair are in [docs/firewall.md](docs/firewall.md).
 
 ## Check the server
 
@@ -70,11 +70,10 @@ It prints PASS, FAIL or SKIP for each check, changes nothing, and exits with 1 i
 
 I set the goal and the limits. AI coding agents ran the installation from written runbooks. One agent built, a second one checked each phase against its log, and a phase counted as done only when the log proved it.
 
-The agents were not allowed to run a disk command, reboot, sign in anywhere, or touch a setting that could lock me out. Those steps were left for me. I added the SSH key myself, and passwords were switched off only after a login with the key had worked. The network sign-in and the backup key are still open.
+The agents were not allowed to run a disk command, reboot, sign in anywhere, or touch a setting that could lock me out. Those steps were left for me. I added the SSH key myself, and passwords were switched off only after a login with the key had worked. I also signed the server in to the private network and added its access rule. The old port was closed only after the new address had answered. The backup key is still open.
 
 ## Not finished
 
-- Private access over Tailscale, which also closes the firewall gap.
 - The nightly backup to a second machine.
 - A restore onto an empty machine, timed and written down. A backup is only proven by a restore.
 - An alert when a nightly backup fails.

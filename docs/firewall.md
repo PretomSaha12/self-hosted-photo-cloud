@@ -26,7 +26,7 @@ The rule rewrites the destination before UFW's chains are asked, and it has no c
 
 ## The repair
 
-Scripted and tested in CI. It is not applied on the server yet.
+Live since January 2027.
 
 Do not publish the port to the network:
 
@@ -36,6 +36,17 @@ ports:
 ```
 
 Tailscale Serve then offers it over HTTPS to devices on the private network, and to nobody else. [enable-tailscale.sh](../scripts/enable-tailscale.sh) makes this change, keeps a copy of the old file and checks that Immich still answers. The CI job in this repository tests the edit against Immich's current Compose file, so a change in its format shows up there first.
+
+Afterwards Docker's rule has a destination, and nothing else listens:
+
+```console
+$ sudo iptables -t nat -S DOCKER
+-A DOCKER -d 127.0.0.1/32 ! -i br-xxxx -p tcp --dport 2283 -j DNAT --to-destination 172.18.0.2:2283
+$ ss -tln | grep 2283
+LISTEN  127.0.0.1:2283
+```
+
+Tried from a laptop: the HTTPS address answers, and port 2283 is closed on the server's other addresses.
 
 ## What I took from it
 
