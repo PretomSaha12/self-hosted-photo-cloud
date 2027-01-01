@@ -26,6 +26,8 @@ The rule rewrites the destination before UFW's chains are asked, and it has no c
 
 ## The repair
 
+Scripted and tested in CI. It is not applied on the server yet.
+
 Do not publish the port to the network:
 
 ```yaml

@@ -1,34 +1,37 @@
 # Self-hosted photo cloud
 
-A private replacement for Google Photos on an Ubuntu virtual machine: [Immich](https://immich.app) in Docker, reachable only over a private network, with encrypted backups to a second machine every night.
+A private replacement for Google Photos: [Immich](https://immich.app) in Docker on an Ubuntu virtual machine, behind a firewall that is closed by default.
+
+**Status (January 2027): in progress.** The server and its base protection are built and checked. Private remote access, key-only SSH and nightly backups are written, and not switched on yet.
 
 ```mermaid
 flowchart LR
-  phone["Phone and laptop"] -- "Tailscale (WireGuard), HTTPS" --> serve
-  subgraph server["Ubuntu server, firewall closed by default"]
-    serve["Tailscale Serve :443"] --> immich["Immich on 127.0.0.1:2283"]
-    immich --> db[("PostgreSQL")]
+  phone["Phone and laptop"] -. "next: Tailscale, HTTPS" .-> immich
+  subgraph server["Ubuntu virtual machine, firewall closed by default"]
+    immich["Immich"] --> db[("PostgreSQL")]
     immich --> cache[("Valkey")]
     immich --> ml["machine learning:<br/>faces and search"]
   end
-  immich -- "nightly, restic over SFTP, encrypted" --> box["Backup machine"]
+  immich -. "next: nightly, encrypted (restic over SFTP)" .-> box["Backup machine"]
 ```
 
 ## What it shows
 
-| Skill | How | Where |
+| Skill | How | State |
 |---|---|---|
-| Linux administration | systemd service and timer, automatic security updates, log rotation, sleep disabled | [backup/](backup/), [host/](host/) |
-| Network security | UFW denies incoming traffic by default; no port is forwarded on the router; HTTPS only inside the private network | [firewall notes](docs/firewall.md) |
-| Access | SSH with keys only, no root login | [sshd settings](host/sshd-10-hardening.conf) |
-| Backups | encrypted and deduplicated; 7 daily, 4 weekly and 12 monthly copies; 5% of the data is read back and checked each night | [backup script](backup/immich-backup.sh) |
-| Verification | one read-only script with 17 checks | [verify.sh](scripts/verify.sh) |
+| Containers | Immich, PostgreSQL, Valkey and machine learning with Docker Compose; the password file is readable by its owner only | done |
+| Linux administration | automatic security updates, [log rotation](host/docker-daemon.json), sleep disabled | done |
+| Network security | UFW denies incoming traffic by default; see the [firewall notes](docs/firewall.md) for its gap | done |
+| Verification | one read-only script with 17 checks, [verify.sh](scripts/verify.sh) | 14 pass, 3 wait for the steps below |
+| Private access | HTTPS inside the private network only, [script](scripts/enable-tailscale.sh) | written, not switched on |
+| SSH with keys only | no passwords, no root login, [settings](host/sshd-10-hardening.conf) | written, not switched on |
+| Backups | encrypted; 7 daily, 4 weekly and 12 monthly copies; 5% is read back each night, [script](backup/immich-backup.sh) | installed, timer off |
 
 ## The problem worth reading about
 
 **Docker walks past the firewall.** UFW said that only the local network could reach port 2283. The server said otherwise: Docker writes its own rules for a published port, and they are evaluated before UFW's. The firewall looked right and did nothing.
 
-The repair was to stop publishing the port at all. Immich now listens on 127.0.0.1, and Tailscale Serve is the only way in. The evidence and the fix are in [docs/firewall.md](docs/firewall.md).
+The repair is to stop publishing the port at all: Immich listens on 127.0.0.1, and Tailscale Serve is the only way in. The change is scripted and tested in CI, and goes live with the private access step. The evidence and the repair are in [docs/firewall.md](docs/firewall.md).
 
 ## Check the server
 
@@ -37,6 +40,7 @@ $ PHOTO_HOST=my-server bash scripts/verify.sh
 PASS  ufw  active, default deny incoming, 1 port-22 rule(s)
 PASS  immich-ping  {"res":"pong"}
 PASS  env-mode  600
+SKIP  backup-timer  is-enabled: disabled (run scripts/enable-backups.sh)
 ...
 ```
 
@@ -64,11 +68,14 @@ It prints PASS, FAIL or SKIP for each check, changes nothing, and exits with 1 i
 
 ## How it was built
 
-I set the goal and the limits, and did every step that needed my own hands: sign-ins, keys, the network change and switching on the backups. AI coding agents ran the installation from written runbooks. One agent built, a second one checked each phase against its log, and a phase counted as done only when the log proved it.
+I set the goal and the limits. AI coding agents ran the installation from written runbooks. One agent built, a second one checked each phase against its log, and a phase counted as done only when the log proved it.
 
-The agents were not allowed to run a disk command, reboot, sign in anywhere, or touch the setting that could lock me out.
+The agents were not allowed to run a disk command, reboot, sign in anywhere, or touch a setting that could lock me out. The sign-in, the SSH change and the backup key were left for me, and they are still open.
 
 ## Not finished
 
+- Private access over Tailscale, which also closes the firewall gap.
+- SSH with keys only.
+- The nightly backup to a second machine.
 - A restore onto an empty machine, timed and written down. A backup is only proven by a restore.
-- An alert when a nightly backup fails. Today the failure is only in the system log.
+- An alert when a nightly backup fails.
