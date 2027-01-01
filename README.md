@@ -25,7 +25,7 @@ flowchart LR
 | Verification | one read-only script with 17 checks, [verify.sh](scripts/verify.sh) | all 17 pass |
 | Private access | HTTPS inside the private network, one access rule for one port, [script](scripts/enable-tailscale.sh) | done: every other port is blocked |
 | SSH with keys only | no passwords, no root login, [settings](host/sshd-10-hardening.conf) | done: a password and root are refused |
-| Backups | encrypted; 7 daily, 4 weekly and 12 monthly copies; 5% is read back each night, [script](backup/immich-backup.sh); [restore test](scripts/test-restore.sh) for files and database | done: first backup and restore test passed |
+| Backups | encrypted; 7 daily, 4 weekly and 12 monthly copies; 5% is read back each night, [script](backup/immich-backup.sh); [restore test](scripts/test-restore.sh) for files and database | done: on a separate encrypted drive, restore test passed again after the move |
 
 ## The problem worth reading about
 
@@ -63,7 +63,7 @@ It prints PASS, FAIL or SKIP for each check, changes nothing, and exits with 1 i
    ```
 4. Test a login with your SSH key in a second terminal. Only then copy `host/sshd-10-hardening.conf` to `/etc/ssh/sshd_config.d/10-hardening.conf` and reload SSH.
 5. Run `sudo tailscale up`, then [scripts/enable-tailscale.sh](scripts/enable-tailscale.sh). It serves Immich over HTTPS on the private network and takes the port off every other address.
-6. Backups, from a Mac, with a second Linux machine to hold them: run [scripts/set-up-backups.sh](scripts/set-up-backups.sh). It makes an [account that can only store files](scripts/prepare-backup-box.sh) on that machine, [connects the photo server](scripts/enable-backups.sh), makes the first backup and [tests a restore](scripts/test-restore.sh). Keep the backup password in a password manager: without it, nobody can open the backups.
+6. Backups, from a Mac, with a second Linux machine to hold them: run [scripts/set-up-backups.sh](scripts/set-up-backups.sh). It makes an [account that can only store files](scripts/prepare-backup-box.sh) on that machine, [connects the photo server](scripts/enable-backups.sh), makes the first backup and [tests a restore](scripts/test-restore.sh). If the backup machine gets a separate encrypted drive later, [this script](scripts/move-backups-to-drive.sh) moves the backups onto it, compares every file and has the drive unlock at every start. Keep the backup password in a password manager: without it, nobody can open the backups.
 7. Run `scripts/verify.sh`.
 
 ## How it was built
