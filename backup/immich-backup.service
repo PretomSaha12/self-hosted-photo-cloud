@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up Immich to the backup box with restic
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/immich-backup.sh

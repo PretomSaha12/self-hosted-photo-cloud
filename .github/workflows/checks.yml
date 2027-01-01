@@ -1,0 +1,25 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh backup/*.sh
+      - name: The systemd units are valid
+        run: |
+          sudo install -m 700 backup/immich-backup.sh /usr/local/sbin/immich-backup.sh
+          sudo install -m 644 backup/immich-backup.service backup/immich-backup.timer /etc/systemd/system/
+          sudo systemd-analyze verify /etc/systemd/system/immich-backup.service /etc/systemd/system/immich-backup.timer
+      - name: The port edit works on the current official Compose file
+        run: |
+          curl -fsSL -o docker-compose.yml https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
+          expression=$(grep -oE "s\|\^.*\|" scripts/enable-tailscale.sh)
+          sed -i -E "$expression" docker-compose.yml
+          cp immich/.env.example .env
+          docker compose config | grep -A4 'ports:' | grep 'host_ip: 127.0.0.1'
