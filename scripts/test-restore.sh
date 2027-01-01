@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs on the photo server, as root. Restores the newest backup into an empty folder, compares
-# every file with the live one, and loads the database copy into a throwaway database.
+# Runs on the photo server, as root. Restores every file of the newest backup, compares each
+# with the live one, and loads the database copy into a throwaway database.
 # It changes nothing that is live, and removes what it made.
 set -euo pipefail
 umask 077
@@ -10,14 +10,42 @@ work=$(mktemp -d /var/tmp/restore-test.XXXXXX); box=restore-test-$$
 trap 'docker rm -f "$box" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 started=$SECONDS
 
-restic restore latest --tag nightly --target "$work/files" --quiet
-same=0; changed=0; gone=0
-while IFS= read -r -d '' file; do
-  live=/${file#"$work/files/"}
-  if [ ! -e "$live" ]; then gone=$((gone + 1))
-  elif cmp -s "$file" "$live"; then same=$((same + 1))
-  else changed=$((changed + 1)); echo "differs: $live"; fi
-done < <(find "$work/files" -type f -print0)
+# The files are compared while they stream in, so the test needs no room for a second library.
+# shellcheck disable=SC2016  # this is Python, not shell
+compare='
+import os, sys, tarfile
+same = changed = gone = 0
+with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as archive:
+    for member in archive:
+        if not member.isfile():
+            continue
+        live = "/" + member.name.lstrip("/")
+        keep = open(sys.argv[1], "wb") if live.endswith("/immich-db.sql.gz") else None
+        now = open(live, "rb") if os.path.isfile(live) else None
+        equal = now is not None
+        restored = archive.extractfile(member)
+        while True:
+            part = restored.read(1 << 20)
+            if keep:
+                keep.write(part)
+            if equal and now.read(1 << 20) != part:
+                equal = False
+            if not part:
+                break
+        if now is None:
+            gone += 1
+        elif equal:
+            same += 1
+        else:
+            changed += 1
+            print("differs:", live, file=sys.stderr)
+        for opened in (keep, now):
+            if opened:
+                opened.close()
+print(same, changed, gone)
+'
+counts=$(restic dump latest / --tag nightly --archive tar | python3 -c "$compare" "$work/immich-db.sql.gz")
+read -r same changed gone <<<"$counts"
 echo "files restored: $((same + changed + gone)), identical to the live ones: $same, different: $changed, no longer live: $gone"
 
 image=$(docker inspect -f '{{.Config.Image}}' immich_postgres)
@@ -30,7 +58,7 @@ for _ in $(seq 1 40); do
   sleep 1
 done
 [ "$ready" = yes ] || { echo "The throwaway database did not start."; exit 1; }
-gunzip -c "$work/files/var/backups/immich/immich-db.sql.gz" |
+gunzip -c "$work/immich-db.sql.gz" |
   sed "s/SELECT pg_catalog.set_config('search_path', '', false);/SELECT pg_catalog.set_config('search_path', 'public, pg_catalog', true);/" |
   docker exec -i "$box" psql -q -v ON_ERROR_STOP=1 --single-transaction -U postgres -d immich >/dev/null
 count='select (select count(*) from "user") || $$ accounts, $$ || (select count(*) from asset) || $$ photos and videos$$'

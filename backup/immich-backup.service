@@ -2,7 +2,12 @@
 Description=Back up Immich to the backup box with restic
 Wants=network-online.target
 After=network-online.target
+# After a failure it tries again, at most three more times.
+StartLimitIntervalSec=12h
+StartLimitBurst=4
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/immich-backup.sh
+Restart=on-failure
+RestartSec=10min

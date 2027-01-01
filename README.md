@@ -2,7 +2,7 @@
 
 A private replacement for Google Photos: [Immich](https://immich.app) in Docker on an Ubuntu virtual machine, behind a firewall that is closed by default.
 
-**Status (January 2027): running.** SSH takes keys only, Immich is reachable over HTTPS from my own devices only, and an encrypted backup goes to a second machine every night. The first restore test passed: every file identical, and the database loaded into an empty one, in 34 seconds.
+**Status (January 2027): running.** SSH takes keys only, Immich is reachable over HTTPS from my own devices only, and an encrypted backup to a second machine is scheduled for every night. The restore test covers the whole library of about 9 GB: all 4,693 files came back identical, and the database loaded into an empty one.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
 | Verification | one read-only script with 17 checks, [verify.sh](scripts/verify.sh) | all 17 pass |
 | Private access | HTTPS inside the private network, one access rule for one port, [script](scripts/enable-tailscale.sh) | done: every other port is blocked |
 | SSH with keys only | no passwords, no root login, [settings](host/sshd-10-hardening.conf) | done: a password and root are refused |
-| Backups | encrypted; 7 daily, 4 weekly and 12 monthly copies; 5% is read back each night, [script](backup/immich-backup.sh); [restore test](scripts/test-restore.sh) for files and database | done: on a separate encrypted drive, restore test passed again after the move |
+| Backups | encrypted; 7 daily, 4 weekly and 12 monthly copies; 5% is read back each night, [script](backup/immich-backup.sh); [restore test](scripts/test-restore.sh) for files and database | done: on a separate encrypted drive; a failed backup is tried again, at most three times; the restore test of every file passed |
 
 ## The problem worth reading about
 

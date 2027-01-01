@@ -37,6 +37,7 @@ Host backupbox
     StrictHostKeyChecking yes
     ConnectTimeout 15
     ServerAliveInterval 30
+    ServerAliveCountMax 10
 CONF
     fi
     reach || die "the backup machine does not let this server in."
